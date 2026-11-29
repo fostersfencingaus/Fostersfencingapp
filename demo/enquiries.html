@@ -8438,7 +8438,26 @@
   // copied into the `{...item, suburbName, ...}` objects groupBySuburb/
   // groupByDate build (a plain array index would be lost there since
   // those functions don't preserve the original object references).
-  current.forEach((item, i) => { item.claimKey = String(i); });
+  // The key is derived from the enquiry itself (email/phone/name + date +
+  // start of the job text), NOT its position in the array, so adding new
+  // enquiries to the list never shifts ticks onto the wrong card.
+  (function assignClaimKeys() {
+    const used = new Set();
+    current.forEach(item => {
+      const basis = [
+        (item.email || "").toLowerCase().trim() || (item.phone || "").replace(/\D/g, "") || (item.who || "").toLowerCase().trim(),
+        item.date || "",
+        (item.job || "").slice(0, 30).toLowerCase()
+      ].join("|");
+      let h = 5381;
+      for (let i = 0; i < basis.length; i++) h = ((h * 33) ^ basis.charCodeAt(i)) >>> 0;
+      let key = "k" + h.toString(36);
+      let n = 2;
+      while (used.has(key)) key = "k" + h.toString(36) + "-" + n++;
+      used.add(key);
+      item.claimKey = key;
+    });
+  })();
 
   // Live "who's doing this" claims (Tim/David) — shared across devices via
   // api/claims.js + Vercel KV, not just localStorage, so ticking a box on
@@ -8456,7 +8475,25 @@
       const data = await res.json();
       claimsState = data.claims || {};
       applyClaimsToCards();
+      expireOldClaims();
     } catch (err) {}
+  }
+
+  // A tick only lasts about two weeks: once an enquiry is more than 14
+  // days old its Tim/David tick is cleared automatically.
+  const CLAIM_MAX_AGE_DAYS = 14;
+  const expiringClaims = new Set();
+  function expireOldClaims() {
+    const cutoff = Date.now() - CLAIM_MAX_AGE_DAYS * 86400000;
+    current.forEach(item => {
+      const key = item.claimKey;
+      if (!claimsState[key] || expiringClaims.has(key)) return;
+      const d = parseEntryDate(item.date);
+      if (d && d.getTime() < cutoff) {
+        expiringClaims.add(key);
+        setClaim(key, null);
+      }
+    });
   }
 
   async function setClaim(key, claimedBy) {

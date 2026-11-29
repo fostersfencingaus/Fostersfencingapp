@@ -57,7 +57,13 @@ Separate from approvals, an **enquiry** is a prospective client asking for a quo
 
    `demo/enquiries.html` normalizes this before grouping (`normalizeSuburb()`): trims whitespace, splits off a trailing 4-digit postcode, splits on the first comma to separate a suburb from a region/LGA note (e.g. "Success, Cockburn" → suburb "Success", region "Cockburn"), and title-cases the result. Entries where the source text is too garbled or truncated to resolve to a suburb at all (flagged `unclear: true` in the data) are kept out of the alphabetical grouping entirely and shown in a separate "Needs suburb confirmation" bucket with the original text quoted — better to flag for a human than silently misfile them.
 
-2. **Other direct quote-request emails**
+2. **Forwards from trade contacts (source "Referral – <name>")**
+   Rob Martin of All Fencing Perth (`rob@allfencingperth.com.au`) and other trade contacts forward customers' enquiries to the business mailbox, usually with a subject like `FW: 18 and 20 Volante Elbow, Ocean Reef`. The enquiry is the customer's, not Rob's: use the **original sender's** name, email, phone and address from inside the forwarded text (the `From:` / signature block of the forwarded message), and set `source: "Referral – Rob"` (or the contact's first name) so it's clear where it came from. Rob also forwards **subcontract work orders** ("Azzy p/out for 7/12/26, 16mts, 21-23 Morgan St ... " — an asbestos pull-out for one of his jobs on a given date). Those are booked work for him, not customer quote requests, so they are NOT enquiries; flag them to the user rather than adding them.
+
+3. **Any other email from a new address that asks for a quote or mentions the work**
+   Any email from an address that is **not** already a customer (no existing quote or enquiry), **not** a supplier, WorkSafe, Linda Tagliaferri (clearance certificates), Invoice2go, hipages or another marketplace, and **not** marketing/spam, that asks for a quote or estimate **or** mentions a fence, gate, retaining wall or asbestos. Set `source: "Email"`. Do **not** add replies on a quote we've already sent (subject starting `Re: Estimate QT…`) — those are conversations about an existing quote (questions, colour choices, go-aheads), handled under the approvals rules above. If the same person (email or phone) is already on the list, add a "Follow-up (date): ..." note to their existing entry instead of a new one.
+
+4. **Other direct quote-request emails** (the older, narrower rule — now covered by 3)
    Any inbound email (not from Invoice2go, not a cloudmail forward) whose body asks for a quote/estimate — heuristically, contains words like "quote", "estimate", "enquiry" near a suburb name or address. These are messier to parse automatically than the cloudmail format since there's no fixed structure; a real implementation would likely need an LLM pass to pull out name/suburb/job rather than pure regex.
 
 ## What a real app version needs
